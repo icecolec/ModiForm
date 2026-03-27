@@ -6,6 +6,10 @@ interface ControlPanelProps {
   hasModel: boolean;
   hasProjectionResult: boolean;
   imageFileName: string | null;
+  selectedFaceLabel: string | null;
+  offsetURange: { min: number; max: number };
+  offsetVRange: { min: number; max: number };
+  axisOffsetRange: { min: number; max: number };
   operationState: OperationState;
   errorMessage: string | null;
   onModelUpload: (file: File) => void;
@@ -25,6 +29,10 @@ export function ControlPanel({
   hasModel,
   hasProjectionResult,
   imageFileName,
+  selectedFaceLabel,
+  offsetURange,
+  offsetVRange,
+  axisOffsetRange,
   operationState,
   errorMessage,
   onModelUpload,
@@ -130,6 +138,10 @@ export function ControlPanel({
       </section>
 
       <section className="panel-section">
+        <p className="helper-text">
+          Click a face in the 3D view to snap the projection axis, side, depth, and in-plane position to that face.
+        </p>
+        {selectedFaceLabel ? <p className="helper-text">Selected face: {selectedFaceLabel}</p> : null}
         <label className="field">
           <span>Mode</span>
           <select
@@ -148,6 +160,17 @@ export function ControlPanel({
             <option value="x">X</option>
             <option value="y">Y</option>
             <option value="z">Z</option>
+          </select>
+        </label>
+
+        <label className="field">
+          <span>Projection side</span>
+          <select
+            value={config.axisDirection}
+            onChange={(event) => onConfigChange({ axisDirection: Number(event.target.value) as ProjectionConfig["axisDirection"] })}
+          >
+            <option value="1">Positive</option>
+            <option value="-1">Negative</option>
           </select>
         </label>
 
@@ -222,8 +245,8 @@ export function ControlPanel({
           <span>Offset U</span>
           <input
             type="range"
-            min="-100"
-            max="100"
+            min={offsetURange.min}
+            max={offsetURange.max}
             step="1"
             value={config.offsetU}
             onChange={(event) => onConfigChange({ offsetU: numberValue(event) })}
@@ -235,13 +258,26 @@ export function ControlPanel({
           <span>Offset V</span>
           <input
             type="range"
-            min="-100"
-            max="100"
+            min={offsetVRange.min}
+            max={offsetVRange.max}
             step="1"
             value={config.offsetV}
             onChange={(event) => onConfigChange({ offsetV: numberValue(event) })}
           />
           <small>{config.offsetV.toFixed(0)} mm</small>
+        </label>
+
+        <label className="field">
+          <span>Axis offset</span>
+          <input
+            type="range"
+            min={axisOffsetRange.min}
+            max={axisOffsetRange.max}
+            step="1"
+            value={config.axisOffset}
+            onChange={(event) => onConfigChange({ axisOffset: numberValue(event) })}
+          />
+          <small>{config.axisOffset.toFixed(0)} mm</small>
         </label>
 
         <label className="field">

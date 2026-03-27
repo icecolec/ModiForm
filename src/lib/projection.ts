@@ -14,7 +14,8 @@ interface RotatedPoint {
 }
 
 interface SurfaceGrid {
-  maxByCell: Float32Array;
+  surfaceByCell: Float32Array;
+  distanceByCell: Float32Array;
   cellWidth: number;
   cellHeight: number;
 }
@@ -46,22 +47,26 @@ function rotateIntoProjectionSpace(u: number, v: number, rotationDegrees: number
 }
 
 function getReliefAmount(config: ProjectionConfig, grayscale: number): number {
+  const outward = config.axisDirection;
+
   switch (config.projectionMode) {
     case "engrave":
-      return -config.depth * grayscale;
+      return -outward * config.depth * grayscale;
     case "lithophane":
-      return config.minThickness + grayscale * config.reliefDepth;
+      return outward * (config.minThickness + grayscale * config.reliefDepth);
     case "emboss":
     default:
-      return config.depth * grayscale;
+      return outward * config.depth * grayscale;
   }
 }
 
 function buildSurfaceGrid(positions: Float32Array, config: ProjectionConfig): SurfaceGrid {
   const { uIndex, vIndex, axisIndex } = getAxisMapping(config.axis);
   const cellCount = GRID_RESOLUTION * GRID_RESOLUTION;
-  const maxByCell = new Float32Array(cellCount);
-  maxByCell.fill(Number.NEGATIVE_INFINITY);
+  const surfaceByCell = new Float32Array(cellCount);
+  const distanceByCell = new Float32Array(cellCount);
+  surfaceByCell.fill(0);
+  distanceByCell.fill(Number.POSITIVE_INFINITY);
 
   const halfWidth = config.width / 2;
   const halfHeight = config.height / 2;
@@ -85,14 +90,17 @@ function buildSurfaceGrid(positions: Float32Array, config: ProjectionConfig): Su
     );
     const cellIndex = cellY * GRID_RESOLUTION + cellX;
     const axisValue = positions[index + axisIndex];
+    const distance = Math.abs(axisValue - config.axisOffset);
 
-    if (axisValue > maxByCell[cellIndex]) {
-      maxByCell[cellIndex] = axisValue;
+    if (distance < distanceByCell[cellIndex]) {
+      distanceByCell[cellIndex] = distance;
+      surfaceByCell[cellIndex] = axisValue;
     }
   }
 
   return {
-    maxByCell,
+    surfaceByCell,
+    distanceByCell,
     cellWidth: config.width / GRID_RESOLUTION,
     cellHeight: config.height / GRID_RESOLUTION
   };
@@ -142,9 +150,11 @@ export function applyReliefProjection(
       GRID_RESOLUTION - 1,
       Math.max(0, Math.floor((rotated.v + halfHeight) / surfaceGrid.cellHeight))
     );
-    const maxAxis = surfaceGrid.maxByCell[cellY * GRID_RESOLUTION + cellX];
+    const cellIndex = cellY * GRID_RESOLUTION + cellX;
+    const targetAxis = surfaceGrid.surfaceByCell[cellIndex];
+    const targetDistance = surfaceGrid.distanceByCell[cellIndex];
 
-    if (!Number.isFinite(maxAxis)) {
+    if (!Number.isFinite(targetDistance)) {
       continue;
     }
 
@@ -152,7 +162,7 @@ export function applyReliefProjection(
     const axisValue = positions[index + axisIndex];
     const threshold = Math.max(SURFACE_EPSILON, Math.abs(reliefAmount) * 0.5);
 
-    if (axisValue < maxAxis - threshold) {
+    if (Math.abs(axisValue - targetAxis) > threshold) {
       continue;
     }
 

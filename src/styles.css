@@ -85,6 +85,12 @@ select {
   color: #6e6254;
 }
 
+.helper-text {
+  margin: 0;
+  color: #5f5549;
+  font-size: 0.9rem;
+}
+
 .field input[type="text"],
 .field input[type="file"],
 .field select {
